@@ -2,14 +2,14 @@
 
 👋 欢迎使用 **TvTa UI**！这是一个专为小白和全栈开发者设计的现代化桌面应用模板。无论你是使用 macOS 还是 Windows，都可以通过本项目快速构建出一个美观、功能强大的桌面软件。
 
-本项目基于最新的 **Tauri 2.0**（高性能、小体积）、**Vue 3**（易上手的前端框架）和 **Naive UI**（高颜值组件库）构建。
+本项目基于 **Tauri 2.0**（高性能、小体积）、**React 19** 和 **Ant Design 6**（通用 UI 组件库）构建，建模器内核来自 npm 包 `@kunpeng-io/*`。
 
 ---
 
 ## ✨ 核心亮点
 
 - 🖥️ **跨平台支持**: 完美支持 macOS (M1/Intel) 和 Windows 10/11。
-- 🎨 **高颜值 UI**: 内置 Naive UI + UnoCSS，提供深色/浅色模式一键切换。
+- 🎨 **高颜值 UI**: 内置 Ant Design，提供深色/浅色/跟随系统一键切换。
 - 🧩 **多布局系统**: 支持“侧边栏导航”和“顶部导航”两种布局，可随时切换。
 - 🌍 **国际化支持**: 内置中英文切换功能，支持自动跟随系统或手动设置。
 - 🛠️ **系统级能力**: 已封装关机、重启、WiFi 控制、蓝牙设置、开机自启等系统底层功能。
@@ -70,7 +70,7 @@ cd tvta-ui
 
 ### 第二步：安装依赖
 
-这一步会下载所有需要的第三方库（Vue, Naive UI 等）。
+这一步会下载所有需要的第三方库（React, Ant Design, 建模器内核 `@kunpeng-io/*` 等）。
 
 ```bash
 pnpm install
@@ -157,16 +157,19 @@ const service = axios.create({
 ## 📂 项目结构一览
 
 ```
-tvta-ui/
+kunpeng-modeler/
 ├── src/
-│   ├── components/      # 公共组件 (布局切换器、语言切换器等)
-│   ├── layouts/         # 布局文件 (MainLayout, TopMenuLayout)
-│   ├── locales/         # 多语言文件 (zh-CN.ts, en.ts)
-│   ├── stores/          # 状态管理 (Pinia)
-│   ├── sys-methods/     # 系统底层方法封装 (电源、网络等)
-│   ├── views/           # 页面文件
-│   ├── App.vue          # 根组件
-│   └── main.ts          # 入口文件
+│   ├── components/      # 建模器宿主组件（BpmnModeler / DmnModeler / CodeEditor）
+│   │   └── modeler/     # 应用 chrome（TitleBar / StatusBar / ProblemsPanel / VersionPopover）
+│   ├── layouts/         # 外层布局（ModelerLayout）
+│   ├── i18n/            # react-i18next 初始化与词典（zh-CN / zh-TW / en）
+│   ├── stores/          # 状态管理（zustand：tabs / theme / panelLayout / lintIssues）
+│   ├── theme/           # Ant Design 明暗主题配置
+│   ├── services/        # 文件打开 / 保存（Tauri fs / dialog）
+│   ├── styles/          # chrome 样式与内核画布明暗覆盖
+│   ├── views/           # 页面（HomeView / DesignerView）
+│   ├── App.tsx          # 根组件
+│   └── main.tsx         # 入口文件
 ├── src-tauri/           # Rust 后端代码 (配置、权限、图标)
 └── package.json         # 项目配置
 ```
