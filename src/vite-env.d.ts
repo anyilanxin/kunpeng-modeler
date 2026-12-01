@@ -31,13 +31,6 @@ interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 
-declare module '*.vue' {
-  import type { DefineComponent } from 'vue';
-
-  const component: DefineComponent<object, object, any>;
-  export default component;
-}
-
 // ===== 第三方包类型声明（JS 包无 .d.ts） =====
 // @kunpeng-io 内核（bpmn-js/dmn-js）与 linting/behaviors 自带类型声明；
 // 两个属性面板家族包无 d.ts，按运行时契约声明
