@@ -20,6 +20,7 @@ import App from './App';
 import '@/i18n';
 import '@/styles/modeler-base.css';
 import '@/styles/modeler-dark.css';
+import '@/styles/modeler.css';
 import '@/styles/ui.css';
 
 // 捕获运行期错误，打印到 console

@@ -1,0 +1,215 @@
+/*
+ * Copyright © 2026 anyilanxin zxh (anyilanxin@aliyun.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * 建模器宿主容器样式（BpmnModeler / DmnModeler / CodeEditor）
+ * 原三个 Vue 组件的 scoped 样式合并而来；暗色变体沿用 html.dark 开关
+ */
+
+/* ===== BPMN ===== */
+.bpmn-modeler-container {
+  position: relative;
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.bpmn-canvas {
+  flex: 1;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-canvas, #fafafa);
+}
+
+.bpmn-properties-panel {
+  flex-shrink: 0;
+  height: 100%;
+  overflow-y: auto;
+  border-left: 1px solid #e2e8f0;
+}
+
+/* 小地图固定到右下角 */
+.bpmn-canvas .djs-minimap {
+  top: auto !important;
+  right: 16px !important;
+  bottom: 16px !important;
+}
+
+/* ===== DMN ===== */
+.dmn-modeler-container {
+  position: relative;
+  display: flex;
+  flex: 1;
+  width: 100%;
+  overflow: hidden;
+}
+
+.dmn-canvas {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-canvas, #fafafa);
+}
+
+/* 确保 DMN-js 内部容器撑满父元素（palette 除外，保持固定宽度） */
+.dmn-canvas .dmn-js-parent,
+.dmn-canvas .dmn-js-container,
+.dmn-canvas .djs-container {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* 决策表视图：撑满宽度（DMN-js 默认 min-content 导致右侧空白） */
+.dmn-canvas .dmn-decision-table-container {
+  padding: 15px;
+}
+
+.dmn-canvas .dmn-decision-table-container .tjs-table,
+.dmn-canvas .dmn-decision-table-container .tjs-container {
+  width: 100% !important;
+}
+
+/* DMN 概览面板定位调整 */
+.dmn-canvas .dmn-overview-panel.open {
+  height: calc(100% - 80px) !important;
+  margin: 15px -5px 15px 11px !important;
+}
+
+/* 概览工具栏显示时，主内容区域增加内边距 */
+.dmn-canvas .dmn-js-parent:has(.dmn-overview-toolbar:not(.hidden))
+  > div:not(.dmn-overview-toolbar):not(.dmn-overview-panel) {
+  padding: 15px;
+}
+
+.dmn-properties-panel {
+  flex-shrink: 0;
+  height: 100%;
+  overflow-y: auto;
+  border-left: 1px solid #e2e8f0;
+}
+
+/* ===== 属性面板拖拽手柄（BPMN / DMN 共用） ===== */
+.panel-resizer {
+  flex-shrink: 0;
+  width: 3px;
+  height: 100%;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.18s ease;
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+/*
+ * 扩大命中热区：折叠状态下 resizer 紧贴 app 窗口右边缘，会和 OS 级窗口 resize 热区重叠，
+ * 导致用户的 mousedown 被 OS 当作"调整 app 窗口宽度"捕获，面板拖拽不生效。
+ * 这里用一个向左（画布一侧）偏移的伪元素把命中区做大、做靠内，避开窗口边缘热区。
+ */
+.panel-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* 向左扩展命中区，宽度 14px，整体落在画布一侧而非窗口边缘 */
+  left: -8px;
+  width: 14px;
+}
+
+.panel-resizer:hover,
+.panel-resizer:active {
+  background: #3b82f6;
+}
+
+/* 折叠状态：宽度不变，仅切换光标 */
+.panel-resizer.collapsed {
+  cursor: pointer;
+}
+
+.panel-resizer.collapsed:hover,
+.panel-resizer.collapsed:active {
+  background: #3b82f6;
+}
+
+/* handlebar 图标 */
+.panel-resizer .handlebar-icon {
+  flex-shrink: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 3px;
+}
+
+.panel-resizer .handlebar-icon path {
+  fill: #cbd5e1;
+}
+
+/* ===== XML 编辑器 ===== */
+.xml-editor-wrapper {
+  flex: 1;
+  overflow: hidden;
+  background: #fff;
+}
+
+.code-editor {
+  height: 100%;
+  overflow: hidden;
+}
+
+.code-editor .cm-editor {
+  height: 100%;
+}
+
+.code-editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+/* ===== 暗色主题 ===== */
+.dark .bpmn-canvas,
+.dark .dmn-canvas {
+  background: #131316;
+}
+
+.dark .bpmn-properties-panel,
+.dark .dmn-properties-panel {
+  background: #18181b;
+  border-left-color: #2a2a2e;
+}
+
+.dark .panel-resizer:hover,
+.dark .panel-resizer:active {
+  background: #60a5fa;
+}
+
+.dark .panel-resizer.collapsed {
+  background: transparent;
+}
+
+.dark .panel-resizer.collapsed:hover,
+.dark .panel-resizer.collapsed:active {
+  background: #60a5fa;
+}
+
+.dark .panel-resizer .handlebar-icon path {
+  fill: #475569;
+}
+
+.dark .xml-editor-wrapper {
+  background: #282c34;
+}
