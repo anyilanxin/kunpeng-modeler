@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 
-import { ref } from 'vue';
-
-import { defineStore } from 'pinia';
+import { create } from 'zustand';
 
 const STORAGE_KEY = 'kunpeng-panel-width';
 const PROBLEMS_HEIGHT_KEY = 'kunpeng-problems-height';
@@ -79,62 +77,80 @@ function loadStoredProblemsHeight(): number {
   return DEFAULT_PROBLEMS_HEIGHT;
 }
 
-export const usePanelLayoutStore = defineStore('panelLayout', () => {
-  const panelWidth = ref<number>(loadStoredWidth());
+interface PanelLayoutState {
+  panelWidth: number;
+  setPanelWidth: (w: number) => void;
+  resetPanelWidth: () => void;
 
-  function setPanelWidth(w: number) {
+  problemsHeight: number;
+  setProblemsHeight: (h: number) => void;
+
+  problemsCollapsed: boolean;
+  setProblemsCollapsed: (val: boolean) => void;
+
+  /** 属性面板开关（会话态，不持久化） */
+  showPanel: boolean;
+  setShowPanel: (val: boolean) => void;
+  togglePanel: () => void;
+
+  /** Problems 面板开关（会话态，不持久化） */
+  showProblems: boolean;
+  /** 从 StatusBar 打开：恢复展开态并重置到初始高度 */
+  openProblems: () => void;
+  closeProblems: () => void;
+}
+
+export const usePanelLayoutStore = create<PanelLayoutState>()((set, get) => ({
+  panelWidth: loadStoredWidth(),
+
+  setPanelWidth: (w) => {
     const clamped = Math.max(
       DEFAULT_PANEL_WIDTH,
       Math.min(w, Math.min(MAX_PANEL_WIDTH, window.innerWidth * 0.7)),
     );
-    panelWidth.value = clamped;
+    set({ panelWidth: clamped });
     try {
       localStorage.setItem(STORAGE_KEY, String(clamped));
     } catch {
       // ignore
     }
-  }
+  },
 
-  // ===== Problems 面板高度 =====
-  const problemsHeight = ref<number>(loadStoredProblemsHeight());
-
-  function setProblemsHeight(h: number) {
-    const clamped = Math.max(
-      MIN_PROBLEMS_HEIGHT,
-      Math.min(h, Math.min(MAX_PROBLEMS_HEIGHT, window.innerHeight * 0.4)),
-    );
-    problemsHeight.value = clamped;
-    try {
-      localStorage.setItem(PROBLEMS_HEIGHT_KEY, String(clamped));
-    } catch {
-      // ignore
-    }
-  }
-
-  // ===== Problems 面板折叠态（不卸载组件，仅塌缩为手柄条） =====
-  const problemsCollapsed = ref<boolean>(false);
-
-  function setProblemsCollapsed(val: boolean) {
-    problemsCollapsed.value = val;
-  }
-
-  /** 恢复默认宽度并持久化 */
-  function resetPanelWidth() {
-    panelWidth.value = DEFAULT_PANEL_WIDTH;
+  resetPanelWidth: () => {
+    set({ panelWidth: DEFAULT_PANEL_WIDTH });
     try {
       localStorage.setItem(STORAGE_KEY, String(DEFAULT_PANEL_WIDTH));
     } catch {
       // ignore
     }
-  }
+  },
 
-  return {
-    panelWidth,
-    setPanelWidth,
-    resetPanelWidth,
-    problemsHeight,
-    setProblemsHeight,
-    problemsCollapsed,
-    setProblemsCollapsed,
-  };
-});
+  problemsHeight: loadStoredProblemsHeight(),
+
+  setProblemsHeight: (h) => {
+    const clamped = Math.max(
+      MIN_PROBLEMS_HEIGHT,
+      Math.min(h, Math.min(MAX_PROBLEMS_HEIGHT, window.innerHeight * 0.4)),
+    );
+    set({ problemsHeight: clamped });
+    try {
+      localStorage.setItem(PROBLEMS_HEIGHT_KEY, String(clamped));
+    } catch {
+      // ignore
+    }
+  },
+
+  problemsCollapsed: false,
+  setProblemsCollapsed: (val) => set({ problemsCollapsed: val }),
+
+  showPanel: true,
+  setShowPanel: (val) => set({ showPanel: val }),
+  togglePanel: () => set((state) => ({ showPanel: !state.showPanel })),
+
+  showProblems: false,
+  openProblems: () => {
+    set({ showProblems: true, problemsCollapsed: false });
+    get().setProblemsHeight(PROBLEMS_COLLAPSE_THRESHOLD);
+  },
+  closeProblems: () => set({ showProblems: false }),
+}));

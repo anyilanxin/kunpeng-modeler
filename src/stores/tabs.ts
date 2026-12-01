@@ -14,13 +14,10 @@
  * limitations under the License.
  */
 
-import { computed, ref } from 'vue';
-
-import { defineStore } from 'pinia';
-
-import { getLanguage } from '@/locales';
-import { removeFromManifest } from '@/services/modelFile';
 import { md5Of } from '@/utils/hash';
+import { getLanguage } from '@/i18n';
+import { removeFromManifest } from '@/services/modelFile';
+import { create } from 'zustand';
 
 export type ModelType = 'bpmn' | 'dmn';
 
@@ -29,10 +26,7 @@ export type ViewMode = 'model' | 'xml';
 
 /** 根据当前语言环境返回模型文件名前缀 */
 function modelNamePrefix(): string {
-  const locale = typeof getLanguage() === 'object'
-    ? (getLanguage() as any).value
-    : getLanguage();
-  return locale === 'zh-CN' ? '模型' : 'diagram';
+  return getLanguage() === 'zh-CN' ? '模型' : 'diagram';
 }
 
 export interface ModelTab {
@@ -68,37 +62,40 @@ function nextTabId() {
  */
 const nameCounters: Record<ModelType, number> = { bpmn: 0, dmn: 0 };
 
-export const useTabsStore = defineStore('tabs', () => {
-  const tabs = ref<ModelTab[]>([]);
-  const activeId = ref<string>('');
+interface TabsState {
+  tabs: ModelTab[];
+  activeId: string;
+  openTab: (
+    tab: Omit<ModelTab, 'id' | 'diskMd5' | 'viewMode'> & {
+      id?: string;
+      diskMd5?: string | null;
+      viewMode?: ViewMode;
+    },
+  ) => ModelTab;
+  closeTab: (id: string) => void;
+  closeAll: () => void;
+  closeOthers: (keepId: string) => void;
+  setActive: (id: string) => void;
+  updateXml: (id: string, xml: string) => void;
+  markSaved: (id: string) => void;
+  markAllSaved: () => void;
+  setViewMode: (id: string, mode: ViewMode) => void;
+  toggleActiveViewMode: () => void;
+  setTitle: (id: string, title: string) => void;
+  setFilePath: (id: string, filePath: string) => void;
+  nextDefaultName: (type: ModelType) => string;
+}
 
-  const activeTab = computed(
-    () => tabs.value.find((t) => t.id === activeId.value) ?? null,
-  );
+export const useTabsStore = create<TabsState>()((set, get) => ({
+  tabs: [],
+  activeId: '',
 
-  const hasTabs = computed(() => tabs.value.length > 0);
-
-  /** 判断指定 tab 是否已保存（内存 XML 的 MD5 与磁盘快照一致） */
-  function isTabSaved(id: string): boolean {
-    const tab = tabs.value.find((t) => t.id === id);
-    if (!tab) return true;
-    return tab.diskMd5 !== null && md5Of(tab.xml) === tab.diskMd5;
-  }
-
-  /** 是否存在未保存的 tab（用于关闭/退出时确认提示） */
-  const hasUnsavedTabs = computed(() =>
-    tabs.value.some((t) => t.diskMd5 === null || md5Of(t.xml) !== t.diskMd5),
-  );
-
-  /**
-   * 打开（或激活）一个模型标签
-   */
-  function openTab(tab: Omit<ModelTab, 'id' | 'diskMd5' | 'viewMode'> & { id?: string; diskMd5?: string | null; viewMode?: ViewMode }) {
+  openTab: (tab) => {
     // 如果指定了 id 且已存在，直接激活
     if (tab.id) {
-      const existing = tabs.value.find((t) => t.id === tab.id);
+      const existing = get().tabs.find((t) => t.id === tab.id);
       if (existing) {
-        activeId.value = existing.id;
+        set({ activeId: existing.id });
         return existing;
       }
     }
@@ -111,129 +108,79 @@ export const useTabsStore = defineStore('tabs', () => {
       filePath: tab.filePath,
       viewMode: tab.viewMode ?? 'model',
     };
-    tabs.value.push(newTab);
-    activeId.value = newTab.id;
+    set((state) => ({ tabs: [...state.tabs, newTab], activeId: newTab.id }));
     return newTab;
-  }
+  },
 
-  /**
-   * 关闭标签（如果该 tab 已保存到磁盘，从清单移除）
-   */
-  function closeTab(id: string) {
-    const idx = tabs.value.findIndex((t) => t.id === id);
+  closeTab: (id) => {
+    const { tabs, activeId } = get();
+    const idx = tabs.findIndex((t) => t.id === id);
     if (idx === -1) return;
-    const tab = tabs.value[idx];
-    tabs.value.splice(idx, 1);
+    const tab = tabs[idx];
+    const rest = tabs.filter((t) => t.id !== id);
     // 异步从清单移除（不阻塞 UI，不删物理文件）
     if (tab.filePath) {
       removeFromManifest(tab.filePath).catch(() => {});
     }
     // 如果关闭的是激活标签，激活相邻标签
-    if (activeId.value === id) {
-      if (tabs.value.length > 0) {
-        const nextIdx = Math.min(idx, tabs.value.length - 1);
-        activeId.value = tabs.value[nextIdx].id;
-      } else {
-        activeId.value = '';
-      }
+    let nextActive = activeId;
+    if (activeId === id) {
+      nextActive = rest.length > 0 ? rest[Math.min(idx, rest.length - 1)].id : '';
     }
-  }
+    set({ tabs: rest, activeId: nextActive });
+  },
 
-  /**
-   * 设置激活标签
-   */
-  function setActive(id: string) {
-    activeId.value = id;
-  }
-
-  /**
-   * 更新标签的 XML 内容，并通过 MD5 比对自动判定 saved 状态。
-   * 如果新内容与磁盘快照一致（例如撤销编辑回到原始内容），则视为已保存。
-   */
-  function updateXml(id: string, xml: string) {
-    const tab = tabs.value.find((t) => t.id === id);
-    if (tab) {
-      tab.xml = xml;
-      // saved 由 diskMd5 自动派生，无需显式标记
-    }
-  }
-
-  /**
-   * 标记标签已保存到磁盘（记录磁盘内容的 MD5 快照）
-   */
-  function markSaved(id: string) {
-    const tab = tabs.value.find((t) => t.id === id);
-    if (tab) {
-      tab.diskMd5 = md5Of(tab.xml);
-    }
-  }
-
-  /** 当前激活 tab 的视图模式（无激活 tab 时默认 'model'） */
-  const activeViewMode = computed<ViewMode>(
-    () => activeTab.value?.viewMode ?? 'model',
-  );
-
-  /** 设置指定 tab 的视图模式 */
-  function setViewMode(id: string, mode: ViewMode) {
-    const tab = tabs.value.find((t) => t.id === id);
-    if (tab) tab.viewMode = mode;
-  }
-
-  /** 切换当前激活 tab 的视图模式 */
-  function toggleActiveViewMode() {
-    const tab = activeTab.value;
-    if (tab) {
-      tab.viewMode = tab.viewMode === 'model' ? 'xml' : 'model';
-    }
-  }
-
-  /**
-   * 标记所有标签为已保存（各自记录当前 XML 的 MD5）
-   */
-  function markAllSaved() {
-    tabs.value.forEach((t) => {
-      t.diskMd5 = md5Of(t.xml);
-    });
-  }
-
-  /**
-   * 关闭所有标签（同步从清单移除，下次启动不再恢复）
-   */
-  function closeAll() {
-    // 先收集所有已保存路径，清空后再批量从清单移除
-    const paths = tabs.value.map((t) => t.filePath).filter((p): p is string => !!p);
-    tabs.value = [];
-    activeId.value = '';
+  closeAll: () => {
+    const paths = get()
+      .tabs.map((t) => t.filePath)
+      .filter((p): p is string => !!p);
+    set({ tabs: [], activeId: '' });
     paths.forEach((p) => removeFromManifest(p).catch(() => {}));
-  }
+  },
 
-  /**
-   * 关闭除指定标签外的所有标签（被关闭的同步从清单移除）
-   */
-  function closeOthers(keepId: string) {
-    const removed = tabs.value.filter((t) => t.id !== keepId);
-    tabs.value = tabs.value.filter((t) => t.id === keepId);
-    activeId.value = keepId;
+  closeOthers: (keepId) => {
+    const removed = get().tabs.filter((t) => t.id !== keepId);
+    set({ tabs: get().tabs.filter((t) => t.id === keepId), activeId: keepId });
     removed.forEach((t) => {
       if (t.filePath) removeFromManifest(t.filePath).catch(() => {});
     });
-  }
+  },
 
-  /**
-   * 更新标签标题
-   */
-  function setTitle(id: string, title: string) {
-    const tab = tabs.value.find((t) => t.id === id);
-    if (tab) tab.title = title;
-  }
+  setActive: (id) => set({ activeId: id }),
 
-  /**
-   * 设置标签的已保存文件路径
-   */
-  function setFilePath(id: string, filePath: string) {
-    const tab = tabs.value.find((t) => t.id === id);
-    if (tab) tab.filePath = filePath;
-  }
+  updateXml: (id, xml) =>
+    set((state) => ({
+      // saved 由 diskMd5 自动派生，无需显式标记
+      tabs: state.tabs.map((t) => (t.id === id ? { ...t, xml } : t)),
+    })),
+
+  markSaved: (id) =>
+    set((state) => ({
+      tabs: state.tabs.map((t) => (t.id === id ? { ...t, diskMd5: md5Of(t.xml) } : t)),
+    })),
+
+  markAllSaved: () =>
+    set((state) => ({
+      tabs: state.tabs.map((t) => ({ ...t, diskMd5: md5Of(t.xml) })),
+    })),
+
+  setViewMode: (id, mode) =>
+    set((state) => ({
+      tabs: state.tabs.map((t) => (t.id === id ? { ...t, viewMode: mode } : t)),
+    })),
+
+  toggleActiveViewMode: () => {
+    const tab = get().tabs.find((t) => t.id === get().activeId);
+    if (tab) {
+      get().setViewMode(tab.id, tab.viewMode === 'model' ? 'xml' : 'model');
+    }
+  },
+
+  setTitle: (id, title) =>
+    set((state) => ({ tabs: state.tabs.map((t) => (t.id === id ? { ...t, title } : t)) })),
+
+  setFilePath: (id, filePath) =>
+    set((state) => ({ tabs: state.tabs.map((t) => (t.id === id ? { ...t, filePath } : t)) })),
 
   /**
    * 生成指定类型下一个默认文件名
@@ -242,18 +189,18 @@ export const useTabsStore = defineStore('tabs', () => {
    * 首次调用时若已有同类型 tab（如从 manifest 恢复），计数器会与现有最大序号对齐，
    * 避免重启后产生重名；之后只按计数器递增，改名不再干扰。
    */
-  function nextDefaultName(type: ModelType): string {
+  nextDefaultName: (type) => {
     const prefix = modelNamePrefix();
     const ext = type === 'bpmn' ? 'bpmn' : 'dmn';
     // 首次/恢复后对齐：扫描现有同类型 tab 的标题序号，取最大值兜底
     if (nameCounters[type] === 0) {
       const re = /(\d+)\.\w+$/;
       let max = 0;
-      for (const tab of tabs.value) {
+      for (const tab of get().tabs) {
         if (tab.type !== type) continue;
         const m = tab.title.match(re);
         if (m) {
-          const n = parseInt(m[1], 10);
+          const n = Number.parseInt(m[1], 10);
           if (!Number.isNaN(n) && n > max) max = n;
         }
       }
@@ -261,28 +208,22 @@ export const useTabsStore = defineStore('tabs', () => {
     }
     nameCounters[type] += 1;
     return `${prefix}_${nameCounters[type]}.${ext}`;
-  }
+  },
+}));
 
-  return {
-    tabs,
-    activeId,
-    activeTab,
-    activeViewMode,
-    hasTabs,
-    hasUnsavedTabs,
-    isTabSaved,
-    openTab,
-    closeTab,
-    closeAll,
-    closeOthers,
-    setActive,
-    updateXml,
-    markSaved,
-    markAllSaved,
-    setViewMode,
-    toggleActiveViewMode,
-    setTitle,
-    setFilePath,
-    nextDefaultName,
-  };
-});
+/** 派生：当前激活 tab */
+export function selectActiveTab(state: TabsState): ModelTab | null {
+  return state.tabs.find((t) => t.id === state.activeId) ?? null;
+}
+
+/** 派生：当前激活 tab 的视图模式（无激活 tab 时默认 'model'） */
+export function selectActiveViewMode(state: TabsState): ViewMode {
+  return selectActiveTab(state)?.viewMode ?? 'model';
+}
+
+/** 判断指定 tab 是否已保存（内存 XML 的 MD5 与磁盘快照一致） */
+export function isTabSaved(tabs: ModelTab[], id: string): boolean {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab) return true;
+  return tab.diskMd5 !== null && md5Of(tab.xml) === tab.diskMd5;
+}

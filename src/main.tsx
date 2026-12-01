@@ -14,24 +14,15 @@
  * limitations under the License.
  */
 
-import { createApp } from 'vue';
+import { createRoot } from 'react-dom/client';
 
-import i18n, { t } from '@/locales';
-import router from '@/router';
-import { createPinia } from 'pinia';
-
-import App from './App.vue';
-
-import 'virtual:uno.css';
+import App from './App';
+import '@/i18n';
 import '@/styles/modeler-base.css';
 import '@/styles/modeler-dark.css';
+import '@/styles/ui.css';
 
-const app = createApp(App);
-
-// 捕获组件渲染和模块加载阶段的错误，打印到 console
-app.config.errorHandler = (err, _instance, info) => {
-  console.error('[Vue ErrorHandler]', info, err);
-};
+// 捕获运行期错误，打印到 console
 window.addEventListener('error', (event) => {
   console.error('[window error]', event.error ?? event.message);
 });
@@ -39,11 +30,6 @@ window.addEventListener('unhandledrejection', (event) => {
   console.error('[unhandled rejection]', event.reason);
 });
 
-app.use(createPinia());
-app.use(router);
-app.use(i18n);
-
-// 挂载全局 $t 方法，虽然 vue-i18n 插件已经自动挂载了 $t，但为了符合用户要求显式二次封装
-app.config.globalProperties.$t = t;
-
-app.mount('#app');
+// 注：不包 StrictMode——dev 下双挂载会让 bpmn-js/dmn-js 内核做两次 attach/detach，
+// 画布类组件对重复初始化敏感（Vue 版无双挂载行为，保持等价语义）
+createRoot(document.getElementById('root')!).render(<App />);
