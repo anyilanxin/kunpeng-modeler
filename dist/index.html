@@ -1,15 +1,80 @@
 <!doctype html>
+<!--
+  Copyright © 2026 anyilanxin zxh (anyilanxin@aliyun.com)
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Process Modeler</title>
-    <script type="module" crossorigin src="/assets/index-6e_g4js6.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BzJZI4cD.css">
+    <script>
+      // FOUC 防闪：在任何渲染前读出主题与语言偏好，先行设置 html 属性。
+      // 主题：kunpeng-theme-mode（light/dark/auto），auto 或缺省跟随系统；
+      // 语言：kunpeng-lang（zh-CN/zh-TW/en），缺省跟随浏览器，无法检测回落 zh-CN。
+      // 必须与 src/theme/useThemeStore、src/i18n 的解析逻辑保持一致。
+      (function () {
+        try {
+          var mode = null;
+          try {
+            mode = localStorage.getItem('kunpeng-theme-mode');
+          } catch (e) {}
+          if (mode !== 'light' && mode !== 'dark' && mode !== 'auto') mode = 'auto';
+          var dark =
+            mode === 'dark' ||
+            (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.dataset.theme = dark ? 'dark' : 'light';
+          root.classList.toggle('dark', dark);
+          // 暗色下先给底色，避免 React 挂载前的白闪
+          if (dark) {
+            document.body && (document.body.style.background = '#141414');
+          }
+
+          var lang = null;
+          try {
+            lang = localStorage.getItem('kunpeng-lang');
+          } catch (e) {}
+          if (lang !== 'zh-CN' && lang !== 'zh-TW' && lang !== 'en') {
+            lang = 'zh-CN';
+            try {
+              var tags = navigator.languages || [];
+              for (var i = 0; i < tags.length; i++) {
+                var t = String(tags[i]).toLowerCase();
+                if (t.indexOf('zh') === 0) {
+                  lang = /-hant|-tw|-hk|-mo/.test(t) ? 'zh-TW' : 'zh-CN';
+                  break;
+                }
+                if (t.indexOf('en') === 0) {
+                  lang = 'en';
+                  break;
+                }
+              }
+            } catch (e) {}
+          }
+          root.setAttribute('lang', lang.replace('-CN', '').replace('-TW', '-Hant'));
+        } catch (e) {
+          // 任何检测失败都保持默认属性
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-M6e_YnGe.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BfySLZmm.css">
   </head>
 
   <body>
-    <div id="app"></div>
+    <div id="root"></div>
   </body>
 </html>
